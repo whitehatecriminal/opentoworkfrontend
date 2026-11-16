@@ -11,7 +11,7 @@ export {
   extractErrorMessage,
   signupWithProvider,
   SignupWithauthProvider,
-  LoginWithProvider, updateWorkApplicationStatus,
+  LoginWithProvider,
 } from "./authstore";
 
 export {
@@ -29,4 +29,7 @@ export {
   updateWork,
 } from "@/src/api/work";
 
-
+export {
+  categoryEndpoints,
+  getCategories,
+} from "@/src/api/category";

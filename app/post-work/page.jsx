@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import Navbar from "@/src/components/Navbar";
 import UserNavbar from "@/src/components/User/usernavbar";
 import Editor from "@/src/components/postwork/editor";
 import LocationMap from "@/src/components/postwork/map";
 import { useAuthStore } from "@/src/store/authstore";
 import { createWork } from "@/src/api/work";
+import { getCategories } from "@/src/api/category";
 import {
   Briefcase,
   MapPin,
@@ -24,6 +26,8 @@ import {
   ArrowRight,
   Info,
   Loader2,
+  Tag,
+  ChevronDown,
 } from "lucide-react";
 
 // Work Types specified by user
@@ -60,9 +64,6 @@ const WORK_TYPES = [
   },
 ];
 
-// Default Category ID provided in requirements
-const DEFAULT_CATEGORY_ID = "056226a3-ea0e-44d6-932a-c94ee1e17075";
-
 export default function PostWorkPage() {
   const { user, isAuthenticated } = useAuthStore();
 
@@ -71,11 +72,44 @@ export default function PostWorkPage() {
   const [description, setDescription] = useState("");
   const [fees, setFees] = useState("");
   const [workType, setWorkType] = useState("ONSITE");
-  const [categoryId] = useState(DEFAULT_CATEGORY_ID);
+  const [categoryId, setCategoryId] = useState("");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
   const [fullAddress, setFullAddress] = useState("");
   const [validUntil, setValidUntil] = useState("");
+
+  // Fetch all categories from /api/v1/category
+  const {
+    data: categoriesResponse,
+    isLoading: isCategoriesLoading,
+    isError: isCategoriesError,
+  } = useQuery({
+    queryKey: ["categories"],
+    queryFn: getCategories,
+    staleTime: 1000 * 60 * 10, // 10 minutes cache
+  });
+
+  // Normalize categories list from backend response
+  const categories = useMemo(() => {
+    if (!categoriesResponse) return [];
+    let raw = categoriesResponse;
+    if (categoriesResponse && typeof categoriesResponse === "object") {
+      if (Array.isArray(categoriesResponse.data)) raw = categoriesResponse.data;
+      else if (Array.isArray(categoriesResponse.categories)) raw = categoriesResponse.categories;
+      else if (categoriesResponse.data && typeof categoriesResponse.data === "object") {
+        if (Array.isArray(categoriesResponse.data.categories)) raw = categoriesResponse.data.categories;
+        else if (Array.isArray(categoriesResponse.data.items)) raw = categoriesResponse.data.items;
+      }
+    }
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((c) => c && typeof c === "object")
+      .map((c) => ({
+        id: String(c.id || c._id || ""),
+        name: String(c.name || c.title || "").trim(),
+      }))
+      .filter((c) => c.id && c.name);
+  }, [categoriesResponse]);
 
   // UI / Status State
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -123,6 +157,10 @@ export default function PostWorkPage() {
 
     if (!workType) {
       errors.workType = "Please select a work type.";
+    }
+
+    if (!categoryId) {
+      errors.categoryId = "Please select a work category.";
     }
 
     if (!latitude || !longitude) {
@@ -187,6 +225,7 @@ export default function PostWorkPage() {
       setDescription("");
       setFees("");
       setValidUntil("");
+      setCategoryId("");
       setLatitude("");
       setLongitude("");
       setFullAddress("");
@@ -634,12 +673,86 @@ export default function PostWorkPage() {
             </div>
           </div>
 
-          {/* ── CARD 5: CATEGORY INFO (PRESET) ── */}
-          <div className="px-6 py-4 rounded-xl border border-[#E5DDD0] bg-[#FAF7F2] flex items-center justify-between text-xs text-stone-600">
-            <span className="font-medium">Category ID:</span>
-            <code className="text-[11px] font-mono bg-white px-2.5 py-1 rounded-md border border-[#E5DDD0] text-stone-800">
-              {categoryId}
-            </code>
+          {/* ── CARD 5: WORK CATEGORY (DROPDOWN) ── */}
+          <div className="p-6 sm:p-8 rounded-2xl border border-[#E5DDD0] bg-white shadow-xs">
+            <div className="flex items-center gap-2.5 pb-4 mb-5 border-b border-[#F0EAE1]">
+              <div className="p-2 rounded-lg bg-[#F4EFE6] text-[#EA580C]">
+                <Tag className="w-5 h-5" />
+              </div>
+              <div className="flex-1">
+                <h2 className="text-lg font-bold text-[#1C1917] tracking-tight">
+                  5. Work Category<span className="text-red-500">*</span>
+                </h2>
+                <p className="text-xs text-stone-500">
+                  Select the domain or industry category for this work opportunity.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <label htmlFor="category-select" className="text-xs sm:text-sm font-semibold text-stone-800">
+                Select Category<span className="text-red-500">*</span>
+              </label>
+
+              <div className="relative">
+                <select
+                  id="category-select"
+                  value={categoryId}
+                  onChange={(e) => {
+                    setCategoryId(e.target.value);
+                    if (validationErrors.categoryId) {
+                      setValidationErrors((prev) => ({ ...prev, categoryId: undefined }));
+                    }
+                  }}
+                  disabled={isCategoriesLoading}
+                  className={`w-full appearance-none px-4 py-3 pr-10 rounded-xl border bg-white text-sm text-stone-900 focus:outline-none transition-all shadow-2xs cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                    validationErrors.categoryId
+                      ? "border-red-400 focus:ring-2 focus:ring-red-200"
+                      : "border-[#E5DDD0] focus:border-[#EA580C] focus:ring-2 focus:ring-[#EA580C]/15"
+                  }`}
+                >
+                  <option value="">
+                    {isCategoriesLoading
+                      ? "Loading categories from server..."
+                      : isCategoriesError
+                      ? "Error loading categories"
+                      : "-- Choose a Category --"}
+                  </option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-stone-400">
+                  {isCategoriesLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin text-[#EA580C]" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4" />
+                  )}
+                </div>
+              </div>
+
+              {validationErrors.categoryId ? (
+                <span className="text-xs text-red-600 font-medium">
+                  {validationErrors.categoryId}
+                </span>
+              ) : categoryId ? (
+                <div className="mt-2 flex items-center justify-between text-xs text-stone-600 bg-[#FAF7F2] px-3.5 py-2 rounded-xl border border-[#E5DDD0]">
+                  <span>
+                    Selected: <strong className="text-stone-900">{categories.find((c) => c.id === categoryId)?.name || "Selected Category"}</strong>
+                  </span>
+                  <code className="text-[11px] font-mono bg-white px-2 py-0.5 rounded border border-[#E5DDD0] text-stone-700">
+                    ID: {categoryId}
+                  </code>
+                </div>
+              ) : (
+                <span className="text-[11px] text-stone-400">
+                  When published, your work will be tagged with this category and discoverable under it.
+                </span>
+              )}
+            </div>
           </div>
 
           {/* ── SUBMIT BUTTON SECTION ── */}
@@ -663,7 +776,6 @@ export default function PostWorkPage() {
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-5 h-5" />
                   <span>Publish Work Opportunity</span>
                 </>
               )}
