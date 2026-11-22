@@ -250,7 +250,7 @@ export default function DashboardPage() {
               <div className="mt-5">
                 <Link
                   href="/explorework"
-                  className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-xl shadow-xs transition-colors no-underline"
+                  className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold !text-white hover:!text-white bg-orange-600 hover:bg-orange-700 rounded-xl shadow-xs transition-colors no-underline"
                 >
                   Browse Available Works
                 </Link>

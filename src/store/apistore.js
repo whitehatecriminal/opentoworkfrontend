@@ -33,3 +33,10 @@ export {
   categoryEndpoints,
   getCategories,
 } from "@/src/api/category";
+
+export {
+  endpoints as userEndpoints,
+  Dashboard,
+  updateUserProfile,
+  changeUserPassword,
+} from "@/src/api/user";

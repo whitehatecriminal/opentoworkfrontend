@@ -22,15 +22,35 @@ export const authApi = axios.create({
 
 // Helper to extract clean error message from Axios errors
 export const extractErrorMessage = (error) => {
-  if (error.response?.data?.message) {
-    return error.response.data.message;
+  if (!error) return "An unexpected error occurred. Please try again.";
+  if (typeof error === "string") return error;
+
+  const data = error.response?.data;
+  if (data) {
+    if (typeof data.message === "string" && data.message.trim()) {
+      return data.message;
+    }
+    if (typeof data.error === "string" && data.error.trim()) {
+      return data.error;
+    }
+    if (typeof data.msg === "string" && data.msg.trim()) {
+      return data.msg;
+    }
+    if (Array.isArray(data.errors) && data.errors.length > 0) {
+      return data.errors.map((e) => e.msg || e.message || String(e)).join(", ");
+    }
+    if (typeof data === "string" && data.trim()) {
+      if (data.includes("<pre>")) {
+        const match = data.match(/<pre>(.*?)<\/pre>/s);
+        if (match?.[1]) return match[1].replace(/<[^>]+>/g, "").trim();
+      }
+      if (data.startsWith("<")) {
+        return error.message || "An unexpected error occurred. Please try again.";
+      }
+      return data;
+    }
   }
-  if (error.response?.data?.error) {
-    return error.response.data.error;
-  }
-  if (typeof error.response?.data === "string" && error.response.data.trim()) {
-    return error.response.data;
-  }
+
   if (error.message) {
     return error.message;
   }

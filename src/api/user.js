@@ -1,5 +1,5 @@
 import axios from "axios";
-import { setupAuthInterceptors } from "@/src/store/authstore";
+import { setupAuthInterceptors, authApi } from "@/src/store/authstore";
 
 const rawBaseUrl =
   process.env.NEXT_PUBLIC_BASE_URL ||
@@ -25,5 +25,28 @@ const Dashboard = async () => {
   return response.data;
 };
 
-export { endpoints, Dashboard };
-
+/**
+ * Update user profile details (name, phone, profile picture)
+ * Endpoint: /api/v1/auth/updateuser
+ * @param {FormData} formData - Contains name, phone, and optional profile image under field "profile"
+ */
+const updateUserProfile = async (formData) => {
+  const response = await authApi.post("/updateuser", formData, {
+    headers: {
+      "Content-Type": "multipart/form-data",
+    },
+  });
+  return response.data;
+};
+
+/**
+ * Change user password
+ * Endpoint: /api/v1/auth/changepassword
+ * @param {{ currentPassword: string, newPassword: string }} payload
+ */
+const changeUserPassword = async (payload) => {
+  const response = await authApi.post("/changepassword", payload);
+  return response.data;
+};
+
+export { endpoints, Dashboard, updateUserProfile, changeUserPassword };

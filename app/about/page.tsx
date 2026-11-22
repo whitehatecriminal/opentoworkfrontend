@@ -705,8 +705,8 @@ export default function AboutPage() {
                   href="/signup"
                   className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-sm shadow-md hover:shadow-lg transition-all active:scale-[0.99] flex items-center justify-center gap-2 no-underline"
                 >
-                  <span>Get Started for Free</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <span className="text-white">Get Started for Free</span>
+                  <ArrowRight className="w-4 h-4 text-white" />
                 </Link>
 
                 <Link

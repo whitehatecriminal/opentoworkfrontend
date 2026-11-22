@@ -104,161 +104,162 @@
    2. TYPOGRAPHY (ALL HEADING & TEXT TAGS)
    ========================================================================== */
 
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  color: var(--text-primary);
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.025em;
-  margin-bottom: 0.5rem;
-}
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    color: var(--text-primary);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.025em;
+    margin-bottom: 0.5rem;
+  }
 
-h1 {
-  font-size: 2.25rem;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-  line-height: 1.15;
-}
+  h1 {
+    font-size: 2.25rem;
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    line-height: 1.15;
+  }
 
-h2 {
-  font-size: 1.875rem;
-  font-weight: 500;
-  letter-spacing: -0.03em;
-  line-height: 1.2;
-}
+  h2 {
+    font-size: 1.875rem;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+  }
 
-h3 {
-  font-size: 1.5rem;
-  font-weight: 400;
-  letter-spacing: -0.02em;
-}
+  h3 {
+    font-size: 1.5rem;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+  }
 
-h4 {
-  font-size: 1.25rem;
-  font-weight: 300;
-}
+  h4 {
+    font-size: 1.25rem;
+    font-weight: 300;
+  }
 
-h5 {
-  font-size: 1.125rem;
-  font-weight: 200;
-}
+  h5 {
+    font-size: 1.125rem;
+    font-weight: 200;
+  }
 
-h6 {
-  font-size: 1rem;
-  font-weight: 100;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
-}
+  h6 {
+    font-size: 1rem;
+    font-weight: 100;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+  }
 
-p {
-  color: var(--text-secondary);
-  margin-bottom: 0.5rem;
-  line-height: 1.4;
-}
+  p {
+    color: var(--text-secondary);
+    margin-bottom: 0.5rem;
+    line-height: 1.4;
+  }
 
-p:last-child {
-  margin-bottom: 0;
-}
+  p:last-child {
+    margin-bottom: 0;
+  }
 
-a {
-  color: var(--color-primary);
-  text-decoration: none;
-  font-weight: 500;
-  transition: color var(--transition-fast), text-decoration-color var(--transition-fast);
-}
+  a {
+    color: var(--color-primary);
+    text-decoration: none;
+    font-weight: 500;
+    transition: color var(--transition-fast), text-decoration-color var(--transition-fast);
+  }
 
-a:hover {
-  color: var(--color-primary-hover);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
+  a:hover {
+    color: var(--color-primary-hover);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 
-small {
-  font-size: 0.875rem;
-  color: var(--text-muted);
-}
+  small {
+    font-size: 0.875rem;
+    color: var(--text-muted);
+  }
 
-strong,
-b {
-  font-weight: 600;
-  color: var(--text-primary);
-}
+  strong,
+  b {
+    font-weight: 600;
+    color: var(--text-primary);
+  }
 
-em,
-i {
-  font-style: italic;
-}
+  em,
+  i {
+    font-style: italic;
+  }
 
-blockquote {
-  border-left: 3px solid var(--text-primary);
-  padding: 0.75rem 0 0.75rem 1.25rem;
-  margin: 1.5rem 0;
-  background: var(--bg-secondary);
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
-  color: var(--text-secondary);
-  font-style: italic;
-}
+  blockquote {
+    border-left: 3px solid var(--text-primary);
+    padding: 0.75rem 0 0.75rem 1.25rem;
+    margin: 1.5rem 0;
+    background: var(--bg-secondary);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    color: var(--text-secondary);
+    font-style: italic;
+  }
 
-code {
-  font-family: var(--font-geist-mono), monospace, Consolas, Courier;
-  font-size: 0.875em;
-  padding: 0.2em 0.4em;
-  background-color: var(--bg-tertiary);
-  color: #0f172a;
-  border-radius: var(--radius-xs);
-  border: 1px solid var(--border-subtle);
-}
+  code {
+    font-family: var(--font-geist-mono), monospace, Consolas, Courier;
+    font-size: 0.875em;
+    padding: 0.2em 0.4em;
+    background-color: var(--bg-tertiary);
+    color: #0f172a;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-subtle);
+  }
 
-pre {
-  background-color: #090d16;
-  color: #f8fafc;
-  padding: 1.25rem;
-  border-radius: var(--radius-lg);
-  overflow-x: auto;
-  font-size: 0.875rem;
-  line-height: 1.7;
-  border: 1px solid var(--border-default);
-  margin: 1rem 0;
-}
+  pre {
+    background-color: #090d16;
+    color: #f8fafc;
+    padding: 1.25rem;
+    border-radius: var(--radius-lg);
+    overflow-x: auto;
+    font-size: 0.875rem;
+    line-height: 1.7;
+    border: 1px solid var(--border-default);
+    margin: 1rem 0;
+  }
 
-pre code {
-  background: transparent;
-  color: inherit;
-  padding: 0;
-  border: none;
-}
+  pre code {
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    border: none;
+  }
 
-hr {
-  border: 0;
-  border-top: 1px solid var(--border-default);
-  margin: 2rem 0;
-}
+  hr {
+    border: 0;
+    border-top: 1px solid var(--border-default);
+    margin: 2rem 0;
+  }
 
-ul,
-ol {
-  padding-left: 1.5rem;
-  margin-bottom: 1rem;
-  color: var(--text-secondary);
-}
+  ul,
+  ol {
+    padding-left: 1.5rem;
+    margin-bottom: 1rem;
+    color: var(--text-secondary);
+  }
 
-li {
-  margin-bottom: 0.35rem;
+  li {
+    margin-bottom: 0.35rem;
+  }
+
+  button {
+    font-family: inherit;
+    cursor: pointer;
+  }
 }
 
 /* ==========================================================================
    3. BUTTONS (GLOBAL & VARIANTS)
    ========================================================================== */
-
-/* Universal button tag default styling reset */
-button {
-  font-family: inherit;
-  cursor: pointer;
-}
 
 /* Button class utilities */
 .btn {
