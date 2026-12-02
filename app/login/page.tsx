@@ -6,14 +6,16 @@ import { useRouter } from "next/navigation";
 import Navbar from "@/src/components/Navbar";
 import {
   signinWithGoogle,
-  resetPassword,
   getAuthErrorMessage,
 } from "@/src/config/providers";
 
 import {
   LoginWithProvider,
   login,
+  sendResetPasswordLink,
+  extractErrorMessage,
 } from "@/src/store/authstore";
+import SuccessfullMSG from "@/src/components/forgot-password/SuccessfullMSG";
 
 interface AuthErrorLike {
   code?: string;
@@ -121,12 +123,13 @@ export default function LoginPage() {
 
     setResetLoading(true);
     try {
-      await resetPassword(resetEmail.trim());
+      const res = await sendResetPasswordLink(resetEmail.trim());
       setResetMessage(
-        "Password reset email sent! Check your inbox for instructions."
+        res?.message ||
+          "Password reset link sent! Check your inbox for instructions."
       );
     } catch (err: unknown) {
-      setResetError(getAuthErrorMessage(err as AuthErrorLike));
+      setResetError(extractErrorMessage(err));
     } finally {
       setResetLoading(false);
     }
@@ -489,59 +492,78 @@ export default function LoginPage() {
               </svg>
             </button>
 
-            <div className="mb-5">
-              <h3 className="text-xl font-bold text-[#1C1917] font-[family-name:var(--font-playfair)]">
-                Reset your password
-              </h3>
-              <p className="mt-1 text-xs sm:text-sm text-stone-500">
-                Enter your email address and we&apos;ll send you a link to reset your password.
-              </p>
-            </div>
+            {resetMessage ? (
+              <SuccessfullMSG
+                title="Reset Link Sent"
+                message={resetMessage}
+                email={resetEmail}
+                actionLabel="Back to Sign In"
+                onAction={() => {
+                  setForgotModalOpen(false);
+                  setResetError("");
+                  setResetMessage("");
+                }}
+                secondaryLabel="Try another email"
+                onSecondary={() => {
+                  setResetError("");
+                  setResetMessage("");
+                }}
+              />
+            ) : (
+              <>
+                <div className="mb-5">
+                  <h3 className="text-xl font-bold text-[#1C1917] font-[family-name:var(--font-playfair)]">
+                    Reset your password
+                  </h3>
+                  <p className="mt-1 text-xs sm:text-sm text-stone-500">
+                    Enter your email address and we&apos;ll send you a link to reset your password.
+                  </p>
+                </div>
 
-            {resetError && (
-              <div className="mb-4 p-3 rounded-xl bg-red-50 text-red-700 text-xs sm:text-sm border border-red-200">
-                {resetError}
-              </div>
+                {resetError && (
+                  <div className="mb-4 p-3 rounded-xl bg-red-50 text-red-600 text-xs sm:text-sm border border-red-200 font-medium">
+                    {resetError}
+                  </div>
+                )}
+
+                <form onSubmit={handleForgotPassword} className="!w-full space-y-4">
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1.5">
+                      Your Account Email
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={resetEmail}
+                      onChange={(e) => setResetEmail(e.target.value)}
+                      placeholder="name@example.com"
+                      className="!w-full !px-4 !py-2.5 !rounded-xl !border !border-[#E5DDD0] !bg-[#FAF7F2]/40 !text-[#1C1917] !text-sm focus:!outline-none focus:!border-[#EA580C] focus:!bg-white focus:!ring-3 focus:!ring-orange-500/15"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForgotModalOpen(false);
+                        setResetError("");
+                        setResetMessage("");
+                      }}
+                      className="!bg-transparent !border-0 !shadow-none !px-4 !py-2.5 !rounded-xl !text-sm !font-medium !text-stone-600 hover:!bg-stone-100 transition-colors cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={resetLoading}
+                      className="!px-5 !py-2.5 !rounded-xl !bg-[#EA580C] hover:!bg-[#C2410C] !text-white !text-sm !font-semibold !shadow-xs disabled:opacity-60 transition-all cursor-pointer"
+                    >
+                      {resetLoading ? "Sending..." : "Send Reset Link"}
+                    </button>
+                  </div>
+                </form>
+              </>
             )}
-
-            {resetMessage && (
-              <div className="mb-4 p-3 rounded-xl bg-emerald-50 text-emerald-800 text-xs sm:text-sm border border-emerald-200">
-                {resetMessage}
-              </div>
-            )}
-
-            <form onSubmit={handleForgotPassword} className="!w-full space-y-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1.5">
-                  Your Account Email
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={resetEmail}
-                  onChange={(e) => setResetEmail(e.target.value)}
-                  placeholder="name@example.com"
-                  className="!w-full !px-4 !py-2.5 !rounded-xl !border !border-[#E5DDD0] !bg-[#FAF7F2]/40 !text-[#1C1917] !text-sm focus:!outline-none focus:!border-[#EA580C] focus:!bg-white focus:!ring-3 focus:!ring-orange-500/15"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setForgotModalOpen(false)}
-                  className="!bg-transparent !border-0 !shadow-none !px-4 !py-2.5 !rounded-xl !text-sm !font-medium !text-stone-600 hover:!bg-stone-100 transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={resetLoading}
-                  className="!px-5 !py-2.5 !rounded-xl !bg-[#EA580C] hover:!bg-[#C2410C] !text-white !text-sm !font-semibold !shadow-xs disabled:opacity-60 transition-all cursor-pointer"
-                >
-                  {resetLoading ? "Sending..." : "Send Reset Link"}
-                </button>
-              </div>
-            </form>
           </div>
         </div>
       )}

@@ -6,7 +6,6 @@ import Link from "next/link";
 import UserNavbar from "@/src/components/User/usernavbar";
 import { useAuthStore, extractErrorMessage } from "@/src/store/authstore";
 import { updateUserProfile, changeUserPassword } from "@/src/api/user";
-import { resetPassword } from "@/src/config/providers";
 
 const emptySubscribe = () => () => {};
 
@@ -16,9 +15,14 @@ export default function SettingsPage() {
 
   const { user, token, isAuthenticated, setUser } = useAuthStore();
 
-  // Profile Form States
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
+  // Profile Form States (derived defaults avoid synchronous setState in useEffect)
+  const defaultName = user?.name || user?.displayName || user?.username || "";
+  const defaultPhone = user?.phone || user?.phoneNumber || "";
+  const [nameInput, setNameInput] = useState(null);
+  const [phoneInput, setPhoneInput] = useState(null);
+  const name = nameInput !== null ? nameInput : defaultName;
+  const phone = phoneInput !== null ? phoneInput : defaultPhone;
+
   const [profileFile, setProfileFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");
   const [profileLoading, setProfileLoading] = useState(false);
@@ -36,20 +40,7 @@ export default function SettingsPage() {
   const [passwordSuccess, setPasswordSuccess] = useState("");
   const [passwordError, setPasswordError] = useState("");
 
-  // Email Reset Link State
-  const [resetEmailLoading, setResetEmailLoading] = useState(false);
-  const [resetEmailSuccess, setResetEmailSuccess] = useState("");
-  const [resetEmailError, setResetEmailError] = useState("");
-
   const fileInputRef = useRef(null);
-
-  // Initial populate from user store
-  useEffect(() => {
-    if (user) {
-      setName(user.name || user.displayName || user.username || "");
-      setPhone(user.phone || user.phoneNumber || "");
-    }
-  }, [user]);
 
   // Auth Guard
   useEffect(() => {
@@ -149,6 +140,8 @@ export default function SettingsPage() {
       }
 
       setProfileSuccess(response?.message || "Profile updated successfully!");
+      setNameInput(null);
+      setPhoneInput(null);
       setProfileFile(null);
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
@@ -230,31 +223,6 @@ export default function SettingsPage() {
       setPasswordError(msg);
     } finally {
       setPasswordLoading(false);
-    }
-  };
-
-  // Send Password Reset Email link
-  const handleSendResetEmail = async () => {
-    const emailToReset = user?.email;
-    if (!emailToReset) {
-      setResetEmailError("No email address associated with this account.");
-      return;
-    }
-
-    setResetEmailError("");
-    setResetEmailSuccess("");
-    setResetEmailLoading(true);
-
-    try {
-      await resetPassword(emailToReset);
-      setResetEmailSuccess(`Password reset instructions sent to ${emailToReset}. Please check your inbox.`);
-    } catch (err) {
-      console.error("Reset email error:", err);
-      setResetEmailError(
-        extractErrorMessage(err) || "Failed to send reset email. Please try again later."
-      );
-    } finally {
-      setResetEmailLoading(false);
     }
   };
 
@@ -442,7 +410,7 @@ export default function SettingsPage() {
                     type="text"
                     id="settings-name"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => setNameInput(e.target.value)}
                     required
                     placeholder="e.g. John Doe"
                     className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E5DDD0] bg-white text-stone-900 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all placeholder:text-stone-400 shadow-xs"
@@ -465,7 +433,7 @@ export default function SettingsPage() {
                     type="tel"
                     id="settings-phone"
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    onChange={(e) => setPhoneInput(e.target.value)}
                     placeholder="e.g. +1 (555) 234-5678"
                     className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E5DDD0] bg-white text-stone-900 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all placeholder:text-stone-400 shadow-xs"
                   />

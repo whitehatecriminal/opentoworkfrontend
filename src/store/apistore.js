@@ -12,6 +12,8 @@ export {
   signupWithProvider,
   SignupWithauthProvider,
   LoginWithProvider,
+  sendResetPasswordLink,
+  resetPasswordWithToken,
 } from "./authstore";
 
 export {

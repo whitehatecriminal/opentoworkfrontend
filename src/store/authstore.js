@@ -383,7 +383,9 @@ export const setupAuthInterceptors = (axiosInstance) => {
         !originalRequest.url?.includes("/refreshtoken") &&
         !originalRequest.url?.includes("/login") &&
         !originalRequest.url?.includes("/sendotp") &&
-        !originalRequest.url?.includes("/verifyotp")
+        !originalRequest.url?.includes("/verifyotp") &&
+        !originalRequest.url?.includes("/reset-password-link") &&
+        !originalRequest.url?.includes("/reset-password")
       ) {
         if (isRefreshing) {
           return new Promise((resolve, reject) => {
@@ -525,5 +527,36 @@ export const logout = () =>
 
 export const clearAuthError = () =>
   useAuthStore.getState().clearError();
+
+/**
+ * Send forgot password reset link to user's email
+ * Endpoint: POST /api/v1/auth/reset-password-link
+ * @param {string} email
+ */
+export const sendResetPasswordLink = async (email) => {
+  const response = await authApi.post("/reset-password-link", { email });
+  return response.data;
+};
+
+/**
+ * Reset password using the token from the email link
+ * Endpoint: POST /api/v1/auth/reset-password
+ * @param {Object|string} tokenOrPayload - Payload { token, password } OR token string
+ * @param {string} [password] - Password if positional arguments are used
+ */
+export const resetPasswordWithToken = async (tokenOrPayload, password) => {
+  const payload =
+    typeof tokenOrPayload === "object" && tokenOrPayload !== null
+      ? {
+          token: tokenOrPayload.token,
+          password: tokenOrPayload.password,
+        }
+      : {
+          token: tokenOrPayload,
+          password,
+        };
+  const response = await authApi.post("/reset-password", payload);
+  return response.data;
+};
 
 export default useAuthStore;

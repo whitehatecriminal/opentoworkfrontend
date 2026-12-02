@@ -53,6 +53,22 @@ function toInputDate(val) {
   }
 }
 
+function getInitialDescription(work) {
+  if (!work) return "";
+  return typeof work.description === "string"
+    ? work.description
+    : work.description?.html || work.description?.text || "";
+}
+
+function getInitialCategoryId(work) {
+  if (!work) return DEFAULT_CATEGORY_ID;
+  return (
+    (typeof work.categoryId === "object" ? work.categoryId?.id : work.categoryId) ||
+    (typeof work.category === "object" ? work.category?.id : work.category) ||
+    DEFAULT_CATEGORY_ID
+  );
+}
+
 /**
  * Calls PUT /api/v1/work/updatework/:id
  *
@@ -70,19 +86,43 @@ export default function UpdateWorkModal({
   onClose,
   onSuccess,
 }) {
+  if (!isOpen) return null;
+
+  const modalKey = `${workId || work?.id || work?._id || "work"}-${work?.updatedAt || ""}`;
+
+  return (
+    <UpdateWorkForm
+      key={modalKey}
+      work={work}
+      workId={workId}
+      onClose={onClose}
+      onSuccess={onSuccess}
+    />
+  );
+}
+
+function UpdateWorkForm({ work, workId, onClose, onSuccess }) {
   const targetId = workId || work?.id || work?._id;
 
-  // Form Fields State initialized from work
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [fees, setFees] = useState("");
-  const [workType, setWorkType] = useState("ONSITE");
-  const [status, setStatus] = useState("OPEN");
-  const [categoryId, setCategoryId] = useState(DEFAULT_CATEGORY_ID);
-  const [latitude, setLatitude] = useState("");
-  const [longitude, setLongitude] = useState("");
-  const [fullAddress, setFullAddress] = useState("");
-  const [validUntil, setValidUntil] = useState("");
+  // Form Fields State initialized directly from work on mount
+  const [title, setTitle] = useState(() => work?.title || work?.workTitle || "");
+  const [description, setDescription] = useState(() => getInitialDescription(work));
+  const [fees, setFees] = useState(() => work?.fees ?? work?.budget ?? "");
+  const [workType, setWorkType] = useState(() =>
+    String(work?.workType || "ONSITE").toUpperCase()
+  );
+  const [status, setStatus] = useState(() =>
+    String(work?.status || "OPEN").toUpperCase()
+  );
+  const [categoryId, setCategoryId] = useState(() => getInitialCategoryId(work));
+  const [latitude, setLatitude] = useState(() => work?.latitude || work?.lat || "");
+  const [longitude, setLongitude] = useState(
+    () => work?.longitude || work?.lon || work?.lng || ""
+  );
+  const [fullAddress, setFullAddress] = useState(
+    () => work?.fullAddress || work?.location || work?.address || ""
+  );
+  const [validUntil, setValidUntil] = useState(() => toInputDate(work?.validUntil));
 
   // UI state
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -90,45 +130,16 @@ export default function UpdateWorkModal({
   const [successMessage, setSuccessMessage] = useState("");
   const [errors, setErrors] = useState({});
 
-  // Prefill all info whenever work changes or screen opens
-  useEffect(() => {
-    if (work && isOpen) {
-      setTitle(work.title || work.workTitle || "");
-      setDescription(
-        typeof work.description === "string"
-          ? work.description
-          : work.description?.html || work.description?.text || ""
-      );
-      setFees(work.fees ?? work.budget ?? "");
-      setWorkType(String(work.workType || "ONSITE").toUpperCase());
-      setStatus(String(work.status || "OPEN").toUpperCase());
-      setCategoryId(
-        (typeof work.categoryId === "object" ? work.categoryId?.id : work.categoryId) ||
-          (typeof work.category === "object" ? work.category?.id : work.category) ||
-          DEFAULT_CATEGORY_ID
-      );
-      setLatitude(work.latitude || work.lat || "");
-      setLongitude(work.longitude || work.lon || work.lng || "");
-      setFullAddress(work.fullAddress || work.location || work.address || "");
-      setValidUntil(toInputDate(work.validUntil));
-      setErrorMessage("");
-      setSuccessMessage("");
-      setErrors({});
-    }
-  }, [work, isOpen]);
-
   // Handle Escape key to close screen
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === "Escape" && isOpen && !isSubmitting) {
+      if (e.key === "Escape" && !isSubmitting) {
         onClose?.();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isSubmitting, onClose]);
-
-  if (!isOpen) return null;
+  }, [isSubmitting, onClose]);
 
   // Validation
   const validate = () => {
