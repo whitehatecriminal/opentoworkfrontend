@@ -120,7 +120,12 @@ function UpdateWorkForm({ work, workId, onClose, onSuccess }) {
     () => work?.longitude || work?.lon || work?.lng || ""
   );
   const [fullAddress, setFullAddress] = useState(
-    () => work?.fullAddress || work?.location || work?.address || ""
+    () =>
+      work?.FullAddress ||
+      work?.fullAddress ||
+      work?.location ||
+      work?.address ||
+      ""
   );
   const [validUntil, setValidUntil] = useState(() => toInputDate(work?.validUntil));
 

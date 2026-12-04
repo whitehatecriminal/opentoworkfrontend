@@ -8,7 +8,9 @@ import { getWorkById, applyForWork } from "@/src/api/work";
 import { useAuthStore } from "@/src/store/authstore";
 import "@/src/components/postwork/editor.css";
 import {
-  ArrowLeft, Building2, Clock,
+  ArrowLeft,
+  Building2,
+  Clock,
   Globe,
   Layers,
   MapPin,
@@ -22,6 +24,11 @@ import {
   Briefcase,
   Loader2,
   Edit3,
+  ExternalLink,
+  Award,
+  Mail,
+  Phone,
+  Lock,
 } from "lucide-react";
 import UpdateWorkModal from "@/src/components/myapplication/updateworkmodal";
 import { sanitizeHtml } from "@/src/utils/dom.js";
@@ -190,15 +197,24 @@ export default function WorkDetails({
     return fallback;
   };
 
-  // Coordinates extraction
-  const lat =
-    typeof workData.latitude === "number"
-      ? workData.latitude
-      : parseFloat(workData.latitude || workData.lat);
-  const lng =
-    typeof workData.longitude === "number"
-      ? workData.longitude
-      : parseFloat(workData.longitude || workData.lon || workData.lng);
+  // Coordinates extraction (supports top-level fields and nested coordinates object/array)
+  const coordsObj =
+    workData.coordinates && typeof workData.coordinates === "object"
+      ? workData.coordinates
+      : null;
+  const rawLat = Array.isArray(coordsObj)
+    ? coordsObj[1] ?? coordsObj[0]
+    : workData.latitude ?? workData.lat ?? coordsObj?.latitude ?? coordsObj?.lat;
+  const rawLng = Array.isArray(coordsObj)
+    ? coordsObj[0] ?? coordsObj[1]
+    : workData.longitude ??
+      workData.lon ??
+      workData.lng ??
+      coordsObj?.longitude ??
+      coordsObj?.lon ??
+      coordsObj?.lng;
+  const lat = typeof rawLat === "number" ? rawLat : parseFloat(rawLat);
+  const lng = typeof rawLng === "number" ? rawLng : parseFloat(rawLng);
   const hasCoordinates = !isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0;
 
   // Work Type config
@@ -247,11 +263,116 @@ export default function WorkDetails({
       : "") ||
     "056226a3-ea0e...";
 
-  // Status display
+  // Status display & config
   const statusDisplay = getStringValue(workData.status, "Open for Applications");
+  const getStatusConfig = (statusVal) => {
+    const normalized = String(statusVal || "OPEN").toUpperCase().trim();
+    switch (normalized) {
+      case "COMPLETED":
+        return {
+          normalized,
+          label: "Completed",
+          badge: "bg-blue-50 text-blue-700 border-blue-200",
+          dot: "bg-blue-500",
+          text: "text-blue-700",
+          pulse: false,
+          isClosedOrDone: true,
+        };
+      case "IN_PROGRESS":
+      case "IN PROGRESS":
+        return {
+          normalized,
+          label: "In Progress",
+          badge: "bg-amber-50 text-amber-700 border-amber-200",
+          dot: "bg-amber-500",
+          text: "text-amber-700",
+          pulse: false,
+          isClosedOrDone: false,
+        };
+      case "CLOSED":
+      case "CANCELLED":
+        return {
+          normalized,
+          label: normalized === "CANCELLED" ? "Cancelled" : "Closed",
+          badge: "bg-stone-100 text-stone-700 border-stone-200",
+          dot: "bg-stone-500",
+          text: "text-stone-700",
+          pulse: false,
+          isClosedOrDone: true,
+        };
+      case "OPEN":
+      default:
+        return {
+          normalized,
+          label: getStringValue(statusVal, "Open for Applications"),
+          badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
+          dot: "bg-emerald-500",
+          text: "text-emerald-700",
+          pulse: true,
+          isClosedOrDone: false,
+        };
+    }
+  };
+  const statusConfig = getStatusConfig(statusDisplay);
 
-  // Location display
-  const locationDisplay = getStringValue(workData.location, "City not specified");
+  // Address & Google Maps link (supports FullAddress, fullAddress, address, location)
+  const addressText = getStringValue(
+    workData.FullAddress ||
+      workData.fullAddress ||
+      workData.address ||
+      workData.location,
+    ""
+  ).trim();
+  const locationDisplay = addressText || "Location not specified";
+  const googleMapsUrl = hasCoordinates
+    ? `https://www.google.com/maps?q=${lat},${lng}`
+    : addressText
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressText)}`
+    : null;
+
+  // Applications, counts, summary, completedBy & acceptedWorkers
+  const applicationsList = Array.isArray(workData.applications)
+    ? workData.applications
+    : [];
+  const totalApplicants =
+    workData._count?.applications ??
+    workData.applicantsCount ??
+    workData.totalApplications ??
+    applicationsList.length;
+
+  const applicationSummary =
+    workData.applicationSummary && typeof workData.applicationSummary === "object"
+      ? {
+          accepted: Number(workData.applicationSummary.accepted ?? 0),
+          pending: Number(workData.applicationSummary.pending ?? 0),
+          rejected: Number(workData.applicationSummary.rejected ?? 0),
+        }
+      : null;
+
+  const completedByWorker =
+    workData.completedBy && typeof workData.completedBy === "object"
+      ? workData.completedBy
+      : null;
+
+  const acceptedWorkersList = Array.isArray(workData.acceptedWorkers)
+    ? workData.acceptedWorkers
+    : [];
+
+  const workersToDisplay =
+    acceptedWorkersList.length > 0
+      ? acceptedWorkersList
+      : completedByWorker
+      ? [completedByWorker]
+      : [];
+
+  const currentUserApplication = user
+    ? applicationsList.find(
+        (app) =>
+          app?.user?.id === user.id ||
+          app?.user?._id === user._id ||
+          app?.userId === user.id
+      )
+    : null;
 
   // Compensation / Fees display
   const feesVal = workData.fees ?? workData.budget ?? workData.price ?? null;
@@ -319,9 +440,9 @@ export default function WorkDetails({
               </button>
             )}
 
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>{statusDisplay}</span>
+            <span className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${statusConfig.badge}`}>
+              <span className={`w-2 h-2 rounded-full ${statusConfig.dot} ${statusConfig.pulse ? "animate-pulse" : ""}`} />
+              <span>{statusConfig.label}</span>
             </span>
 
             <button
@@ -476,41 +597,83 @@ export default function WorkDetails({
               </div>
             )}
 
-            {/* Card 3: Location on Map (Interactive Leaflet Pin) */}
+            {/* Card 3: Location & Google Maps Link */}
             <div className="p-6 sm:p-8 bg-white rounded-3xl border border-[#E5DDD0] shadow-xs">
-              <div className="flex items-center justify-between pb-4 mb-4 border-b border-[#F0EAE1]">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-[#F0EAE1]">
                 <div className="flex items-center gap-2.5">
                   <div className="p-2 rounded-xl bg-[#F4EFE6] text-[#EA580C]">
                     <MapPin className="w-5 h-5" />
                   </div>
                   <div>
                     <h2 className="text-lg font-bold text-stone-900 font-[family-name:var(--font-playfair)]">
-                      Work Location & Coordinates
+                      Work Location
                     </h2>
                     <p className="text-xs text-stone-500">
-                      Geographical coordinates pinned on the map.
+                      {addressText || "Location details for this work project."}
                     </p>
                   </div>
                 </div>
 
-                {hasCoordinates && (
-                  <span className="text-xs font-mono text-stone-700 bg-stone-100 px-2.5 py-1 rounded-md border border-[#E5DDD0]">
-                    {lat.toFixed(4)}, {lng.toFixed(4)}
-                  </span>
+                {googleMapsUrl && (
+                  <a
+                    href={googleMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 !text-[#EA580C] border border-orange-200 text-xs font-semibold transition-colors no-underline"
+                  >
+                    <MapPin className="w-3.5 h-3.5" />
+                    <span>Open in Google Maps</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
                 )}
               </div>
 
               {hasCoordinates ? (
-                <LocationMap
-                  latitude={lat}
-                  longitude={lng}
-                  readOnly={true}
-                  height="300px"
-                />
+                <div className="space-y-3">
+                  <LocationMap
+                    latitude={lat}
+                    longitude={lng}
+                    readOnly={true}
+                    height="300px"
+                  />
+                  {addressText && (
+                    <p className="text-xs sm:text-sm text-stone-600 flex items-center gap-2 pt-1">
+                      <MapPin className="w-4 h-4 text-[#EA580C] shrink-0" />
+                      <span>{addressText}</span>
+                    </p>
+                  )}
+                </div>
+              ) : addressText ? (
+                <div className="p-6 bg-[#FAF7F2] rounded-2xl border border-[#E5DDD0] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <div className="p-2.5 rounded-xl bg-white border border-[#E5DDD0] text-[#EA580C] shrink-0">
+                      <MapPin className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 block">
+                        Full Address
+                      </span>
+                      <p className="text-sm sm:text-base font-semibold text-stone-800 mt-0.5">
+                        {addressText}
+                      </p>
+                    </div>
+                  </div>
+                  {googleMapsUrl && (
+                    <a
+                      href={googleMapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] !text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors shrink-0 no-underline"
+                    >
+                      <span>View on Google Maps</span>
+                      <ExternalLink className="w-4 h-4" />
+                    </a>
+                  )}
+                </div>
               ) : (
                 <div className="p-8 text-center bg-[#FAF7F2] rounded-2xl border border-dashed border-[#E5DDD0] text-stone-500 text-xs sm:text-sm">
                   <Globe className="w-8 h-8 text-stone-400 mx-auto mb-2" />
-                  <p className="font-semibold text-stone-700">No GPS Coordinates Pinned</p>
+                  <p className="font-semibold text-stone-700">No Street Address Provided</p>
                   <p className="text-stone-400 mt-1">
                     {workType === "REMOTE"
                       ? "This is a 100% Remote position. You can apply from anywhere."
@@ -519,6 +682,92 @@ export default function WorkDetails({
                 </div>
               )}
             </div>
+
+            {/* Card 4: Completed By / Accepted Workers (when returned by /api/v1/work/:id) */}
+            {workersToDisplay.length > 0 && (
+              <div className="p-6 sm:p-8 bg-white rounded-3xl border border-[#E5DDD0] shadow-xs">
+                <div className="flex items-center justify-between pb-4 mb-5 border-b border-[#F0EAE1]">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-2 rounded-xl bg-blue-50 text-blue-600">
+                      <Award className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-bold text-stone-900 font-[family-name:var(--font-playfair)]">
+                        {statusConfig.normalized === "COMPLETED" && completedByWorker
+                          ? "Completed By"
+                          : "Accepted Workers"}
+                      </h2>
+                      <p className="text-xs text-stone-500">
+                        {statusConfig.normalized === "COMPLETED"
+                          ? "Verified worker assigned to and completing this project."
+                          : "Accepted talent currently assigned to this project."}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    {workersToDisplay.length}{" "}
+                    {workersToDisplay.length === 1 ? "Worker" : "Workers"}
+                  </span>
+                </div>
+
+                <div className="space-y-3">
+                  {workersToDisplay.map((worker, idx) => {
+                    const workerName = worker?.name || "Worker";
+                    const workerInitial = workerName.charAt(0).toUpperCase();
+                    return (
+                      <div
+                        key={worker?.applicationId || worker?.id || idx}
+                        className="p-4 rounded-2xl bg-[#FAF7F2] border border-[#E5DDD0] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                      >
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <div className="w-11 h-11 rounded-full overflow-hidden bg-gradient-to-br from-[#EA580C] to-amber-500 text-white font-bold flex items-center justify-center text-base shrink-0 shadow-xs">
+                            {worker?.profileImage ? (
+                              <img
+                                src={worker.profileImage}
+                                alt={workerName}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <span>{workerInitial}</span>
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="text-sm sm:text-base font-bold text-stone-900 truncate">
+                              {workerName}
+                            </h3>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5 text-xs text-stone-500">
+                              {worker?.email && (
+                                <span className="inline-flex items-center gap-1 truncate">
+                                  <Mail className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                                  <span className="truncate">{worker.email}</span>
+                                </span>
+                              )}
+                              {worker?.phone && (
+                                <span className="inline-flex items-center gap-1">
+                                  <Phone className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                                  <span>{worker.phone}</span>
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex sm:flex-col items-center sm:items-end justify-between gap-1 shrink-0">
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            {worker?.applicationStatus || "ACCEPTED"}
+                          </span>
+                          {worker?.acceptedAt && (
+                            <span className="text-[11px] text-stone-400">
+                              Accepted {formatDate(worker.acceptedAt)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* ════════════ RIGHT COLUMN (SIDEBAR & APPLY) ════════════ */}
@@ -574,17 +823,49 @@ export default function WorkDetails({
 
                 <div className="py-2.5 flex items-center justify-between">
                   <span className="text-stone-500">Status</span>
-                  <span className="font-semibold text-emerald-700 capitalize">
-                    {statusDisplay}
+                  <span className={`font-semibold capitalize ${statusConfig.text}`}>
+                    {statusConfig.label}
                   </span>
                 </div>
 
                 <div className="py-2.5 flex items-center justify-between">
                   <span className="text-stone-500">Total Applicants</span>
                   <span className="font-semibold text-stone-900">
-                    {workData.applicantsCount ?? workData.totalApplications ?? 0}
+                    {totalApplicants}
                   </span>
                 </div>
+
+                {applicationSummary && (
+                  <div className="py-2.5 flex items-center justify-between gap-2">
+                    <span className="text-stone-500">Applications</span>
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        {applicationSummary.accepted} Accepted
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">
+                        {applicationSummary.pending} Pending
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-stone-100 text-stone-600 border border-stone-200">
+                        {applicationSummary.rejected} Rejected
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {googleMapsUrl && (
+                  <div className="py-2.5 flex items-center justify-between gap-2">
+                    <span className="text-stone-500">Map</span>
+                    <a
+                      href={googleMapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-semibold !text-[#EA580C] hover:underline no-underline"
+                    >
+                      <span>Google Maps</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                )}
 
                 <div className="py-2.5 flex items-center justify-between">
                   <span className="text-stone-500">Work Mode</span>
@@ -634,7 +915,7 @@ export default function WorkDetails({
                   <div className="p-3.5 bg-[#FAF7F2] rounded-2xl border border-[#E5DDD0] text-xs text-stone-600 space-y-2">
                     <div className="flex justify-between items-center">
                       <span className="text-stone-400">Status</span>
-                      <span className="font-semibold text-emerald-700">{statusDisplay}</span>
+                      <span className={`font-semibold ${statusConfig.text}`}>{statusConfig.label}</span>
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-stone-400">Budget</span>
@@ -646,6 +927,60 @@ export default function WorkDetails({
                     </div>
                   </div>
                 </div>
+              </div>
+            ) : currentUserApplication ? (
+              <div className="p-6 sm:p-7 bg-white rounded-3xl border border-[#E5DDD0] shadow-md">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700 mb-2">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Application Submitted</span>
+                </div>
+                <h3 className="text-lg font-bold text-stone-900 font-[family-name:var(--font-playfair)] mb-1">
+                  Your Application Status
+                </h3>
+                <p className="text-xs text-stone-500 mb-4">
+                  You applied to this project on{" "}
+                  {formatDate(currentUserApplication.createdAt) || "recently"}.
+                </p>
+                <div className="p-3.5 bg-[#FAF7F2] rounded-2xl border border-[#E5DDD0] flex items-center justify-between text-xs mb-4">
+                  <span className="text-stone-500 font-medium">Current Status</span>
+                  <span className="px-2.5 py-0.5 rounded-full font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    {currentUserApplication.status || "SUBMITTED"}
+                  </span>
+                </div>
+                <Link
+                  href="/my-applications"
+                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#1e2329] hover:bg-slate-900 !text-white font-semibold text-xs sm:text-sm transition-colors no-underline"
+                >
+                  <span>View My Applications</span>
+                </Link>
+              </div>
+            ) : statusConfig.isClosedOrDone ? (
+              <div className="p-6 sm:p-7 bg-white rounded-3xl border border-[#E5DDD0] shadow-md">
+                <div className="w-11 h-11 rounded-2xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center mb-4">
+                  {statusConfig.normalized === "COMPLETED" ? (
+                    <CheckCircle2 className="w-5 h-5" />
+                  ) : (
+                    <Lock className="w-5 h-5" />
+                  )}
+                </div>
+                <h3 className="text-lg font-bold text-stone-900 font-[family-name:var(--font-playfair)] mb-1">
+                  {statusConfig.normalized === "COMPLETED"
+                    ? "Work Completed"
+                    : "Applications Closed"}
+                </h3>
+                <p className="text-xs text-stone-500 leading-relaxed mb-4">
+                  {statusConfig.normalized === "COMPLETED"
+                    ? "This work project has been marked as completed and is no longer accepting new proposals."
+                    : "This work listing is closed and no longer accepting new proposals."}
+                </p>
+                {completedByWorker?.name && (
+                  <div className="p-3.5 bg-[#FAF7F2] rounded-2xl border border-[#E5DDD0] text-xs space-y-1">
+                    <span className="text-stone-400 block">Completed by</span>
+                    <span className="font-semibold text-stone-800 block">
+                      {completedByWorker.name}
+                    </span>
+                  </div>
+                )}
               </div>
             ) : (
             <div className="p-6 sm:p-7 bg-white rounded-3xl border border-[#EA580C]/40 shadow-md relative overflow-hidden">
