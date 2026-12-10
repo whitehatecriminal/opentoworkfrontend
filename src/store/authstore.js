@@ -1,15 +1,9 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import axios from "axios";
+import { buildApiBaseUrl } from "@/src/utils/apiBase";
 
-// Base URL configuration supporting both NEXT_PUBLIC_ prefix and NEXT_BASE_URL
-const rawBaseUrl =
-  process.env.NEXT_PUBLIC_BASE_URL ||
-  process.env.NEXT_BASE_URL ||
-  "https://opentowork-81ic.onrender.com";
-
-const sanitizeUrl = (url) => (url ? url.trim().replace(/\/+$/, "") : "");
-const AUTH_BASE_URL = `${sanitizeUrl(rawBaseUrl)}/api/v1/auth`;
+const AUTH_BASE_URL = buildApiBaseUrl("/api/v1/auth");
 
 // Create a dedicated Axios instance for Auth API
 export const authApi = axios.create({
@@ -188,7 +182,12 @@ export const useAuthStore = create(
           const response = await authApi.post("/verifyotp", payload);
           const data = response.data;
           const user = data?.user || data?.data?.user || data?.data || data;
-          const token = data?.token || data?.data?.token || null;
+          const token =
+            data?.token ||
+            data?.accessToken ||
+            data?.data?.token ||
+            data?.data?.accessToken ||
+            null;
 
           if (token) {
             authApi.defaults.headers.common["Authorization"] = `Bearer ${token}`;
@@ -270,25 +269,6 @@ export const useAuthStore = create(
        */
       logout: async () => {
         delete authApi.defaults.headers.common["Authorization"];
-        try {
-          const response = await authApi.post("/logout");
-          const data = response.data;
-          set({
-            user: null,
-            token: null,
-            isAuthenticated: false,
-            loading: false,
-            error: null,
-            otpSent: false,
-            tempEmail: "",
-          });
-          return data;
-        } catch (error) {
-          const message = extractErrorMessage(error);
-          set({
-            error: message,
-          });
-        }
         set({
           user: null,
           token: null,
@@ -298,6 +278,14 @@ export const useAuthStore = create(
           otpSent: false,
           tempEmail: "",
         });
+        try {
+          const response = await authApi.post("/logout");
+          return response.data;
+        } catch (error) {
+          const message = extractErrorMessage(error);
+          set({ error: message });
+          return null;
+        }
       },
     }),
     {
@@ -367,11 +355,12 @@ export const setupAuthInterceptors = (axiosInstance) => {
 
       const isAuthError =
         status === 401 ||
-        status === 403 ||
-        status === 500 ||
+        (status === 403 &&
+          (errorMsg.includes("expired") ||
+            errorMsg.includes("token") ||
+            errorMsg.includes("unauthorized"))) ||
         errorMsg.includes("invalid access token") ||
         errorMsg.includes("token expired") ||
-        errorMsg.includes("Error: Invalid access token") ||
         errorMsg.includes("jwt expired") ||
         errorMsg.includes("invalid token");
 
@@ -382,6 +371,9 @@ export const setupAuthInterceptors = (axiosInstance) => {
         !originalRequest.url?.includes("/refereshtoken") &&
         !originalRequest.url?.includes("/refreshtoken") &&
         !originalRequest.url?.includes("/login") &&
+        !originalRequest.url?.includes("/logout") &&
+        !originalRequest.url?.includes("/loginuserWithProvider") &&
+        !originalRequest.url?.includes("/createuserwithprovider") &&
         !originalRequest.url?.includes("/sendotp") &&
         !originalRequest.url?.includes("/verifyotp") &&
         !originalRequest.url?.includes("/reset-password-link") &&
@@ -476,7 +468,12 @@ export const LoginWithProvider = async (token) => {
 
   const data = response.data;
   const user = data?.user || data?.data?.user || data?.data?.profile || data?.data;
-  const backendToken = data?.token || data?.data?.token || null;
+  const backendToken =
+    data?.token ||
+    data?.accessToken ||
+    data?.data?.token ||
+    data?.data?.accessToken ||
+    null;
   
   // Mark user as authenticated in the store
   if (user) {
@@ -505,7 +502,12 @@ export const signupWithProvider = async (token) => {
   );
   const data = response.data;
   const user = data?.user || data?.data?.user || data?.data?.profile || data?.data;
-  const backendToken = data?.token || data?.data?.token || null;
+  const backendToken =
+    data?.token ||
+    data?.accessToken ||
+    data?.data?.token ||
+    data?.data?.accessToken ||
+    null;
   if (user) {
     useAuthStore.getState().setUser(user);
   }

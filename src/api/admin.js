@@ -1,12 +1,7 @@
 import axios from "axios";
+import { buildApiBaseUrl } from "@/src/utils/apiBase";
 
-const rawBaseUrl =
-  process.env.NEXT_PUBLIC_BASE_URL ||
-  process.env.NEXT_BASE_URL ||
-  "https://opentowork-81ic.onrender.com";
-
-const sanitizeUrl = (url) => (url ? url.trim().replace(/\/+$/, "") : "");
-const baseURL = `${sanitizeUrl(rawBaseUrl)}/api/v1/admin`;
+const baseURL = buildApiBaseUrl("/api/v1/admin");
 
 export const ADMIN_SESSION_KEY = "admin_auth_session";
 export const ADMIN_SESSION_EVENT = "admin-session-changed";

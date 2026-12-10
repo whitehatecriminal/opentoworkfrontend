@@ -1,13 +1,8 @@
 import axios from "axios";
 import { setupAuthInterceptors } from "@/src/store/authstore";
+import { buildApiBaseUrl } from "@/src/utils/apiBase";
 
-const rawBaseUrl =
-  process.env.NEXT_PUBLIC_BASE_URL ||
-  process.env.NEXT_BASE_URL ||
-  "https://opentowork-81ic.onrender.com";
-
-const sanitizeUrl = (url) => (url ? url.trim().replace(/\/+$/, "") : "");
-const baseURL = `${sanitizeUrl(rawBaseUrl)}/api/v1/work`;
+const baseURL = buildApiBaseUrl("/api/v1/work");
 
 export const workEndpoints = axios.create({
   baseURL,
