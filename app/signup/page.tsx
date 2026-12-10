@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Navbar from "@/src/components/Navbar";
 import {
   signinWithGoogle,
+  getGoogleRedirectUser,
   getAuthErrorMessage,
 } from "@/src/config/providers";
 import OtpVerification from "@/src/components/Otpverification";
@@ -29,6 +30,7 @@ export default function SignupPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [showOtp, setShowOtp] = useState(false);
+  const redirectCheckedRef = useRef(false);
 
   // Calculate password strength
   const getPasswordStrength = () => {
@@ -55,12 +57,9 @@ export default function SignupPage() {
 
   const strength = getPasswordStrength();
 
-  const handleGoogleSignUp = async () => {
-    setErrorMessage("");
-    setSuccessMessage("");
-    setGoogleLoading(true);
-    try {
-      const user = await signinWithGoogle();
+  const completeGoogleSignUp = useCallback(
+    async (user: Awaited<ReturnType<typeof signinWithGoogle>>) => {
+      if (!user) return;
       const token =
         (typeof user.getIdToken === "function"
           ? await user.getIdToken()
@@ -77,13 +76,54 @@ export default function SignupPage() {
       setTimeout(() => {
         router.push("/dashboard");
       }, 1000);
+    },
+    [router]
+  );
+
+  // Pre-warm Firebase Auth on mount & handle redirect fallback return
+  useEffect(() => {
+    if (redirectCheckedRef.current) return;
+    redirectCheckedRef.current = true;
+
+    const checkRedirect = async () => {
+      try {
+        const redirectUser = await getGoogleRedirectUser();
+        if (redirectUser) {
+          setGoogleLoading(true);
+          await completeGoogleSignUp(redirectUser);
+        }
+      } catch (err: unknown) {
+        const authErr = err as AuthErrorLike;
+        setErrorMessage(getAuthErrorMessage(authErr));
+      } finally {
+        setGoogleLoading(false);
+      }
+    };
+
+    checkRedirect();
+  }, [completeGoogleSignUp]);
+
+  const handleGoogleSignUp = async () => {
+    setErrorMessage("");
+    setSuccessMessage("");
+    setGoogleLoading(true);
+    let redirected = false;
+    try {
+      const user = await signinWithGoogle();
+      if (!user) {
+        redirected = true;
+        return;
+      }
+      await completeGoogleSignUp(user);
     } catch (err: unknown) {
       const authErr = err as AuthErrorLike;
       if (authErr?.code !== "auth/popup-closed-by-user") {
         setErrorMessage(getAuthErrorMessage(authErr));
       }
     } finally {
-      setGoogleLoading(false);
+      if (!redirected) {
+        setGoogleLoading(false);
+      }
     }
   };
 

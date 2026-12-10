@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Navbar from "@/src/components/Navbar";
 import {
   signinWithGoogle,
+  getGoogleRedirectUser,
   getAuthErrorMessage,
 } from "@/src/config/providers";
 
@@ -36,39 +37,85 @@ export default function LoginPage() {
   const [resetLoading, setResetLoading] = useState(false);
   const [resetMessage, setResetMessage] = useState("");
   const [resetError, setResetError] = useState("");
+  const redirectCheckedRef = useRef(false);
 
-  const handleGoogleSignIn = async () => {
-    setErrorMessage("");
-    setSuccessMessage("");
-    setGoogleLoading(true);
-    try {
-      const user = await signinWithGoogle();
-
+  const completeGoogleLogin = useCallback(
+    async (user: Awaited<ReturnType<typeof signinWithGoogle>>) => {
+      if (!user) return;
       const token =
         (typeof user.getIdToken === "function"
           ? await user.getIdToken()
           : (user as unknown as { accessToken?: string }).accessToken) || "";
-      
-      // Send token in headers to backend
+
       const res = await LoginWithProvider(token);
-      console.log("response", res);
       if (res?.message) {
         setSuccessMessage(res.message);
       } else {
-        setSuccessMessage("Account created successfully! Redirecting...");
+        setSuccessMessage("Signed in successfully! Redirecting...");
       }
 
       setTimeout(() => {
         router.push("/dashboard");
       }, 1000);
+    },
+    [router]
+  );
+
+  // Pre-warm Firebase Auth on mount & handle redirect fallback return
+  useEffect(() => {
+    if (redirectCheckedRef.current) return;
+    redirectCheckedRef.current = true;
+
+    const checkRedirect = async () => {
+      try {
+        const redirectUser = await getGoogleRedirectUser();
+        if (redirectUser) {
+          setGoogleLoading(true);
+          await completeGoogleLogin(redirectUser);
+        }
+      } catch (err: unknown) {
+        console.error("Google Redirect Sign-In error:", err);
+        const authErr = err as AuthErrorLike;
+        setErrorMessage(
+          getAuthErrorMessage(authErr) ||
+            extractErrorMessage(err) ||
+            "Failed to sign in with Google."
+        );
+      } finally {
+        setGoogleLoading(false);
+      }
+    };
+
+    checkRedirect();
+  }, [completeGoogleLogin]);
+
+  const handleGoogleSignIn = async () => {
+    setErrorMessage("");
+    setSuccessMessage("");
+    setGoogleLoading(true);
+    let redirected = false;
+    try {
+      const user = await signinWithGoogle();
+      if (!user) {
+        redirected = true;
+        return;
+      }
+
+      await completeGoogleLogin(user);
     } catch (err: unknown) {
       console.error("Google Sign-In / LoginWithProvider error:", err);
       const authErr = err as AuthErrorLike;
       if (authErr?.code !== "auth/popup-closed-by-user") {
-        setErrorMessage(getAuthErrorMessage(authErr) || (err as Error)?.message || "Failed to sign in with Google.");
+        setErrorMessage(
+          getAuthErrorMessage(authErr) ||
+            extractErrorMessage(err) ||
+            "Failed to sign in with Google."
+        );
       }
     } finally {
-      setGoogleLoading(false);
+      if (!redirected) {
+        setGoogleLoading(false);
+      }
     }
   };
 
